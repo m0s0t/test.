@@ -200,41 +200,54 @@ tempEl.innerText = data.temperature.toFixed(1);
 // SOCKET.IO REAL-TIME CONNECTION
 // ================================
 let socket;
-
 function connectWebSocket() {
-    // 1. طلب الـ IP من المستخدم فور فتح التطبيق
-    let userIP = prompt("الرجاء إدخال رقم الـ IP الخاص بالحاسبة:", "192.168.1.");
+    // 1. طلب الرابط أو الـ IP من المستخدم
+    let userInput = prompt("الرجاء إدخال رابط ngrok أو الـ IP الخاص بالحاسبة:", "https://");
 
-    // 2. إذا لم يدخل المستخدم شيئاً، سنضع الـ IP المحلي كخيار احتياطي
-    if (!userIP) {
-        userIP = "127.0.0.1"; 
+    if (!userInput) {
+        userInput = "http://127.0.0.1:8765"; 
     }
 
-    // 3. إنشاء الاتصال باستخدام الرابط الديناميكي (تعديل: جعلنا المتغير متاحاً للدوال بالأسفل)
-    window.socket = io(`http://${userIP}:8765`, {
-        transports: ['websocket', 'polling'] // لضمان سرعة واستقرار البث بين الهاتف والكمبيوتر
+    // تنظيف الرابط: إذا كان المستخدم قد نسخ الرابط وبآخره علامة / نقوم بإزالته لكي لا يخرب الاتصال
+    if (userInput.endsWith('/')) {
+        userInput = userInput.slice(0, -1);
+    }
+
+    // 2. الفحص الذكي: هل هو رابط عالمي (ngrok) أم IP محلي؟
+    // إذا كان الرابط يحتوي على ngrok، فلا نحتاج لإضافة المنفذ 8765 في آخره لأن ngrok يتكفل به
+    let finalUrl = userInput.includes("ngrok") ? userInput : `${userInput}:8765`;
+    
+    // إذا نسى المستخدم كتابة http أو https في البداية وكان يكتب IP عادي
+    if (!finalUrl.startsWith("http://") && !finalUrl.startsWith("https://")) {
+        finalUrl = `http://${finalUrl}`;
+    }
+
+    console.log("جاري محاولة الاتصال بالرابط النهائي: " + finalUrl);
+
+    // 3. إنشاء الاتصال المعزز مع تعطيل الحظر الأمني للمتصفحات
+    window.socket = io(finalUrl, {
+        transports: ['websocket', 'polling'],
+        secure: finalUrl.startsWith("https"), // تفعيل التشفير تلقائياً إذا كان الرابط https
+        rejectUnauthorized: false // يتخطى أي تحذير أمني يتعلق بشهادات الـ SSL مجاناً
     });
 
-    console.log("محاولة الاتصال بالسيرفر على الرابط: " + `http://${userIP}:8765`);
-
-    // 4. إدارة أحداث الاتصال والاستقبال
+    // 4. بقية أحداث الاتصال (تظل كما هي بدون تغيير)
     window.socket.on('connect', () => {
-        console.log('Socket.IO Connected Successfully to Python Stream');
-        const connectionStatus = document.getElementById('connectionStatus') || connectionStatus;
+        console.log('Socket.IO Connected Successfully!');
+        const connectionStatus = document.getElementById('connectionStatus');
         if (connectionStatus) {
             connectionStatus.className = 'connection-status connected';
             connectionStatus.innerHTML = '<span></span> Connected';
         }
     });
 
-    // استلام قراءات كاشف الوجه وتمريرها فوراً لمحرك التحديث
     window.socket.on('eye_data_response', (data) => {
         updateDashboard(data);
     });
 
     window.socket.on('disconnect', () => {
-        console.log('Disconnected from Server. Attempting Reconnection...');
-        const connectionStatus = document.getElementById('connectionStatus') || connectionStatus;
+        console.log('Disconnected from Server.');
+        const connectionStatus = document.getElementById('connectionStatus');
         if (connectionStatus) {
             connectionStatus.className = 'connection-status disconnected';
             connectionStatus.innerHTML = '<span></span> Disconnected';
