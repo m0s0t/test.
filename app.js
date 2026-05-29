@@ -1,0 +1,248 @@
+// ====================================================
+// DEFINITIONS & DOM ELEMENTS
+// ====================================================
+const eyeStateEl = document.getElementById('eyeState');
+const gazeDirectionEl = document.getElementById('gazeDirection');
+const blinkCountEl = document.getElementById('blinkCount');
+const leftPupilEl = document.getElementById('leftPupil');
+const rightPupilEl = document.getElementById('rightPupil');
+const avgPupilEl = document.getElementById('avgPupil');
+const brightnessEl = document.getElementById('brightness');
+const blinkAlert = document.getElementById('blinkAlert');
+const heartRateEl = document.getElementById('heartRateVal');
+const spo2El = document.getElementById('spo2Val');
+const bpEl = document.getElementById('bpVal');
+const tempEl = document.getElementById('tempVal');
+const iris = document.getElementById('iris');
+const pupil = document.getElementById('pupil');
+const eyeShell = document.getElementById('eyeShell');
+
+const connectionStatus = document.getElementById('connectionStatus');
+
+// المتغيرات الثابتة للتحكم في الرسوم البيانية
+const MAX_POINTS = 30; // عدد النقاط المعروضة على الشاشة في نفس الوقت
+let frameCounter = 0;  // عداد الإطارات للتحكم في سرعة الرسم البياني
+
+// ================================
+// LIVE CLOCK
+// ================================
+function updateClock() {
+    const now = new Date();
+    document.getElementById('liveClock').innerText = now.toLocaleTimeString();
+    document.getElementById('liveDate').innerText = now.toDateString();
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ================================
+// CHART DATA ARRAYS
+// ================================
+const pupilLabels = [];
+const leftPupilData = [];
+const rightPupilData = [];
+const blinkData = [];
+
+// ================================
+// PUPIL CHART CONFIGURATION
+// ================================
+const pupilChart = new Chart(document.getElementById('pupilChart'), {
+    type: 'line',
+    data: {
+        labels: pupilLabels,
+        datasets: [
+            {
+                label: 'Left Pupil (mm)',
+                data: leftPupilData,
+                borderColor: '#2196f3',
+                backgroundColor: 'rgba(33,150,243,0.1)',
+                tension: 0.4,
+                fill: true
+            },
+            {
+                label: 'Right Pupil (mm)',
+                data: rightPupilData,
+                borderColor: '#0ea5e9',
+                backgroundColor: 'rgba(14,165,233,0.1)',
+                tension: 0.4,
+                fill: true
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+            legend: {
+                labels: { color: '#0f172a' }
+            }
+        },
+        scales: {
+            x: { ticks: { color: '#64748b' } },
+            y: { ticks: { color: '#64748b' } }
+        }
+    }
+});
+
+// ================================
+// BLINK CHART CONFIGURATION
+// ================================
+const blinkChart = new Chart(document.getElementById('blinkChart'), {
+    type: 'line',
+    data: {
+        labels: pupilLabels,
+        datasets: [
+            {
+                label: 'Blink Accumulation',
+                data: blinkData,
+                borderColor: '#ef4444',
+                backgroundColor: 'rgba(239,68,68,0.08)',
+                tension: 0.35,
+                fill: true
+            }
+        ]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: {
+            legend: {
+                labels: { color: '#0f172a' }
+            }
+        },
+        scales: {
+            x: { ticks: { color: '#64748b' } },
+            y: { ticks: { color: '#64748b' } }
+        }
+    }
+});
+
+// ================================
+// MAIN UPDATE DASHBOARD FUNCTION
+// ================================
+function updateDashboard(data) {
+heartRateEl.innerText = data.heart_rate;
+spo2El.innerText = data.spo2;
+bpEl.innerText = data.blood_pressure;
+tempEl.innerText = data.temperature.toFixed(1);
+    // 1. تحديث النصوص الرقمية الأساسية فورا وبسرعة لحظية
+    eyeStateEl.innerText = data.eye_state;
+    gazeDirectionEl.innerText = data.gaze_direction;
+    blinkCountEl.innerText = data.blink_count;
+
+    leftPupilEl.innerText = data.left_pupil_mm.toFixed(2);
+    rightPupilEl.innerText = data.right_pupil_mm.toFixed(2);
+    avgPupilEl.innerText = data.avg_pupil_mm.toFixed(2);
+
+    brightnessEl.innerText = data.brightness;
+
+    // 2. حركة العين التناظرية (فتحة وإغلاق الجفن)
+    if (data.eye_state.toLowerCase() === 'closed') {
+        eyeShell.classList.add('closed');
+    } else {
+        eyeShell.classList.remove('closed');
+    }
+
+    // 3. اتجاه حركة العين (يمين / يسار / وسط)
+    switch (data.gaze_direction.toLowerCase()) {
+        case 'left':
+            iris.style.transform = 'translateX(-20px)';
+            break;
+        case 'right':
+            iris.style.transform = 'translateX(20px)';
+            break;
+        default:
+            iris.style.transform = 'translateX(0px)';
+    }
+
+    // 4. تغيير حجم حدقة العين على الواجهة بناءً على القطر الحقيقي
+    const pupilSize = Math.max(20, data.avg_pupil_mm * 12);
+    pupil.style.width = `${pupilSize}px`;
+    pupil.style.height = `${pupilSize}px`;
+
+    // 5. نظام التنبيهات الذكي
+    if (data.blink_count > 500) {
+        blinkAlert.classList.remove('hidden');
+    } else {
+        blinkAlert.classList.add('hidden');
+    }
+
+    // ====================================================
+    // 🔴 التحكم في سرعة الرسم البياني ومنع الـ Lag 🔴
+    // ====================================================
+    frameCounter++;
+
+    // لا يتم إضافة نقطة وتحديث الرسم البياني إلا كل 15 إطاراً (حوالي نصف ثانية) لتبطئ حركته
+    if (frameCounter % 15 === 0) {
+        const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        pupilLabels.push(timestamp);
+        leftPupilData.push(data.left_pupil_mm);
+        rightPupilData.push(data.right_pupil_mm);
+        blinkData.push(data.blink_count);
+
+        // الحفاظ على ثبات حجم خط البيانات (مسح العناصر القديمة)
+        if (pupilLabels.length > MAX_POINTS) {
+            pupilLabels.shift();
+            leftPupilData.shift();
+            rightPupilData.shift();
+            blinkData.shift();
+        }
+
+        // تحديث الرسوم البيانية على الشاشة بشكل ناعم ومتزن
+        pupilChart.update();
+        blinkChart.update();
+    }
+}
+
+// ================================
+// SOCKET.IO REAL-TIME CONNECTION
+// ================================
+let socket;
+
+function connectWebSocket() {
+    // 1. طلب الـ IP من المستخدم فور فتح التطبيق
+    let userIP = prompt("الرجاء إدخال رقم الـ IP الخاص بالحاسبة:", "192.168.1.");
+
+    // 2. إذا لم يدخل المستخدم شيئاً، سنضع الـ IP المحلي كخيار احتياطي
+    if (!userIP) {
+        userIP = "127.0.0.1"; 
+    }
+
+    // 3. إنشاء الاتصال باستخدام الرابط الديناميكي (تعديل: جعلنا المتغير متاحاً للدوال بالأسفل)
+    window.socket = io(`http://${userIP}:8765`, {
+        transports: ['websocket', 'polling'] // لضمان سرعة واستقرار البث بين الهاتف والكمبيوتر
+    });
+
+    console.log("محاولة الاتصال بالسيرفر على الرابط: " + `http://${userIP}:8765`);
+
+    // 4. إدارة أحداث الاتصال والاستقبال
+    window.socket.on('connect', () => {
+        console.log('Socket.IO Connected Successfully to Python Stream');
+        const connectionStatus = document.getElementById('connectionStatus') || connectionStatus;
+        if (connectionStatus) {
+            connectionStatus.className = 'connection-status connected';
+            connectionStatus.innerHTML = '<span></span> Connected';
+        }
+    });
+
+    // استلام قراءات كاشف الوجه وتمريرها فوراً لمحرك التحديث
+    window.socket.on('eye_data_response', (data) => {
+        updateDashboard(data);
+    });
+
+    window.socket.on('disconnect', () => {
+        console.log('Disconnected from Server. Attempting Reconnection...');
+        const connectionStatus = document.getElementById('connectionStatus') || connectionStatus;
+        if (connectionStatus) {
+            connectionStatus.className = 'connection-status disconnected';
+            connectionStatus.innerHTML = '<span></span> Disconnected';
+        }
+    });
+}
+// ================================
+// INITIALIZATION
+// ================================
+// تشغيل نظام الربط الفعلي وإيقاف الـ Mock Data تماماً
+connectWebSocket();

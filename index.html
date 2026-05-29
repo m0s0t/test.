@@ -1,0 +1,193 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Eye Tracking Dashboard</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <div class="background-grid"></div>
+
+    <main class="dashboard">
+<div style="background: #0f172a; color: #fff; padding: 10px 20px; display: flex; justify-content: space-around; align-items: center; border-bottom: 3px solid #22c55e; font-family: sans-serif; gap: 15px;">
+    <div style="font-weight: bold; color: #94a3b8;">PATIENT VITALS:</div>
+    
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #ef4444; font-size: 20px;">❤️</span>
+        <div>
+            <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Heart Rate</div>
+            <span id="heartRateVal" style="font-size: 18px; font-weight: bold; color: #f87171;">--</span> <span style="font-size: 11px; color: #64748b;">bpm</span>
+        </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #3b82f6; font-size: 20px;">🫁</span>
+        <div>
+            <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">SpO2</div>
+            <span id="spo2Val" style="font-size: 18px; font-weight: bold; color: #60a5fa;">--</span> <span style="font-size: 11px; color: #64748b;">%</span>
+        </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #eab308; font-size: 20px;">🩸</span>
+        <div>
+            <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Blood Pressure</div>
+            <span id="bpVal" style="font-size: 18px; font-weight: bold; color: #facc15;">--</span> <span style="font-size: 11px; color: #64748b;">mmHg</span>
+        </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 8px;">
+        <span style="color: #10b981; font-size: 20px;">🌡️</span>
+        <div>
+            <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Temperature</div>
+            <span id="tempVal" style="font-size: 18px; font-weight: bold; color: #34d399;">--</span> <span style="font-size: 11px; color: #64748b;">°C</span>
+        </div>
+    </div>
+</div>
+        <!-- HEADER -->
+        <header class="topbar glass">
+            <div class="title-area">
+                <div class="pulse-dot"></div>
+                <div>
+                    <h1>Smart Eye Tracking Dashboard</h1>
+                    <p>Real-Time Medical Research Monitoring System</p>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+                <div class="clock-card glass-light">
+                    <span id="liveDate">--</span>
+                    <strong id="liveClock">--:--:--</strong>
+                </div>
+
+                <div class="connection-status connected" id="connectionStatus">
+                    <span></span>
+                    Connected
+                </div>
+            </div>
+        </header>
+
+
+        <!-- MAIN GRID -->
+        <section class="main-grid">
+
+            <!-- LEFT SIDE -->
+            <div class="left-panel">
+
+                <!-- LIVE EYE -->
+                <div class="card glass eye-card">
+                    <div class="card-header">
+                        <h2>Live Eye Visualization</h2>
+                    </div>
+
+                    <div class="eye-wrapper">
+                        <div class="eye-shell" id="eyeShell">
+                            <div class="iris" id="iris">
+                                <div class="pupil" id="pupil"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="eye-info-row">
+                        <div class="mini-stat">
+                            <span>Eye State</span>
+                            <strong id="eyeState">Open</strong>
+                        </div>
+
+                        <div class="mini-stat">
+                            <span>Gaze</span>
+                            <strong id="gazeDirection">Center</strong>
+                        </div>
+                    </div>
+                </div>
+
+
+                <!-- METRICS -->
+                <div class="metrics-grid">
+
+                    <div class="metric-card glass">
+                        <div class="metric-title">Blink Count</div>
+                        <div class="metric-value" id="blinkCount">0</div>
+                    </div>
+
+                    <div class="metric-card glass">
+                        <div class="metric-title">Left Pupil</div>
+                        <div class="metric-value">
+                            <span id="leftPupil">0.0</span>
+                            <small>mm</small>
+                        </div>
+                    </div>
+
+                    <div class="metric-card glass">
+                        <div class="metric-title">Right Pupil</div>
+                        <div class="metric-value">
+                            <span id="rightPupil">0.0</span>
+                            <small>mm</small>
+                        </div>
+                    </div>
+
+                    <div class="metric-card glass">
+                        <div class="metric-title">Average Diameter</div>
+                        <div class="metric-value">
+                            <span id="avgPupil">0.0</span>
+                            <small>mm</small>
+                        </div>
+                    </div>
+
+                    <div class="metric-card glass brightness-card">
+                        <div class="metric-title">Ambient Brightness</div>
+                        <div class="metric-value">
+                            <span id="brightness">0</span>
+                            <small>lx</small>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ALERT -->
+                <div class="alert-box hidden" id="blinkAlert">
+                    ⚠ Excessive blinking detected
+                </div>
+
+            </div>
+
+
+            <!-- RIGHT SIDE -->
+            <div class="right-panel">
+
+                <div class="chart-card glass">
+                    <div class="card-header">
+                        <h2>Pupil Diameter Analytics</h2>
+                    </div>
+
+                    <canvas id="pupilChart"></canvas>
+                </div>
+
+                <div class="chart-card glass">
+                    <div class="card-header">
+                        <h2>Blink Rate Monitor</h2>
+                    </div>
+
+                    <canvas id="blinkChart"></canvas>
+                </div>
+
+            </div>
+
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
+```
